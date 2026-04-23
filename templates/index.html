@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ app_name }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body data-theme="aurora" data-density="comfortable">
+    <div class="page-shell">
+      <header class="topbar">
+        <div class="brand-block">
+          <p class="eyebrow">{{ app_name }}</p>
+          <h1 class="page-title">Your money, tallied clearly.</h1>
+        </div>
+        <div class="topbar-actions">
+          <nav class="top-nav">
+            <a class="nav-pill {% if active_view == 'dashboard' %}active{% endif %}" href="{{ url_for('index', view='dashboard') }}">Dashboard</a>
+            <a class="nav-pill {% if active_view == 'entries' %}active{% endif %}" href="{{ url_for('index', view='entries') }}">Entries</a>
+            <a class="nav-pill {% if active_view == 'activity' %}active{% endif %}" href="{{ url_for('index', view='activity') }}">Activity</a>
+          </nav>
+          <button type="button" class="theme-toggle" id="theme-toggle" aria-expanded="false" aria-controls="theme-drawer">Customize</button>
+        </div>
+      </header>
+
+      <aside class="theme-drawer" id="theme-drawer" hidden>
+        <div class="theme-drawer__header">
+          <div>
+            <p class="eyebrow">Customize</p>
+            <h2>Theme settings</h2>
+          </div>
+          <button type="button" class="theme-close" id="theme-close" aria-label="Close customization panel">Close</button>
+        </div>
+        <label class="control-label" for="theme-select">Theme</label>
+        <select id="theme-select" class="select-control">
+          <option value="aurora">Aurora</option>
+          <option value="paper">Paper</option>
+          <option value="ember">Ember</option>
+          <option value="nightfall">Nightfall</option>
+        </select>
+        <label class="control-label" for="radius-range">Card softness</label>
+        <input id="radius-range" type="range" min="14" max="34" value="24">
+        <label class="control-label" for="density-select">Layout density</label>
+        <select id="density-select" class="select-control">
+          <option value="comfortable">Comfortable</option>
+          <option value="compact">Compact</option>
+        </select>
+      </aside>
+
+      {% if error %}
+      <div class="alert alert-error">{{ error }}</div>
+      {% endif %}
+      {% if success %}
+      <div class="alert alert-success">{{ success }}</div>
+      {% endif %}
+
+      {% if active_view == 'dashboard' %}
+      <main class="dashboard-view">
+        <section class="hero panel hero-wide">
+          <div>
+            <p class="eyebrow">Monthly Snapshot</p>
+            <h2>This month at a glance.</h2>
+            <p class="hero-text">Track budget health, review overall momentum, and spot trends before they become surprises.</p>
+          </div>
+          <div class="hero-metrics">
+            <div>
+              <span>This month income</span>
+              <strong>${{ '%.2f'|format(month_totals.income) }}</strong>
+            </div>
+            <div>
+              <span>This month spending</span>
+              <strong>${{ '%.2f'|format(month_totals.expense) }}</strong>
+            </div>
+            <div>
+              <span>Savings rate</span>
+              <strong>{{ '%.0f'|format(month_totals.savings_rate) }}%</strong>
+            </div>
+          </div>
+        </section>
+
+        {% if alerts %}
+        <section class="panel alerts-panel">
+          <div class="panel-heading">
+            <p class="eyebrow">Alerts</p>
+            <h2>Budget watch</h2>
+          </div>
+          <div class="alerts-grid">
+            {% for alert in alerts %}
+            <article class="alert-card">{{ alert }}</article>
+            {% endfor %}
+          </div>
+        </section>
+        {% endif %}
+
+        <section class="stats-grid">
+          <article class="stat-card">
+            <p>Current Income</p>
+            <h3>${{ '%.2f'|format(month_totals.income) }}</h3>
+          </article>
+          <article class="stat-card">
+            <p>Current Spending</p>
+            <h3>${{ '%.2f'|format(month_totals.expense) }}</h3>
+          </article>
+          <article class="stat-card">
+            <p>Current Net</p>
+            <h3>${{ '%.2f'|format(month_totals.net) }}</h3>
+          </article>
+        </section>
+
+        <section class="panel budgets-panel">
+          <div class="panel-heading panel-heading-inline">
+            <div>
+              <p class="eyebrow">Budgets</p>
+              <h2>Monthly category limits</h2>
+            </div>
+            <button type="button" class="icon-button" id="budget-toggle" aria-expanded="{{ 'true' if editing_budget else 'false' }}" aria-controls="budget-form-panel">{% if editing_budget %}Edit{% else %}+{% endif %}</button>
+          </div>
+          <div class="inline-form-panel" id="budget-form-panel" {% if not editing_budget %}hidden{% endif %}>
+            <form method="post" action="{% if editing_budget %}{{ url_for('update_budget', budget_id=editing_budget.id) }}{% else %}{{ url_for('set_budget') }}{% endif %}" class="compact-form">
+              <label>
+                <span>Category</span>
+                <input type="text" name="category" required placeholder="Food" value="{{ editing_budget.category if editing_budget else '' }}">
+              </label>
+              <label>
+                <span>Monthly limit</span>
+                <input type="number" name="monthly_limit" min="0.01" step="0.01" required placeholder="400.00" value="{{ editing_budget.monthly_limit if editing_budget else '' }}">
+              </label>
+              <button type="submit" class="primary-button">{% if editing_budget %}Update budget{% else %}Save budget{% endif %}</button>
+            </form>
+            {% if editing_budget %}
+            <a class="text-link" href="{{ url_for('index', view='dashboard') }}">Cancel editing</a>
+            {% endif %}
+          </div>
+          {% if budgets %}
+          <div class="budget-grid">
+            {% for budget in budgets %}
+            <article class="budget-card {% if budget.is_over %}over{% elif budget.is_close %}close{% endif %}">
+              <div class="budget-card__top">
+                <h3>{{ budget.category }}</h3>
+                <span>{{ '%.0f'|format(budget.percent) }}%</span>
+              </div>
+              <p>${{ '%.2f'|format(budget.spent) }} spent of ${{ '%.2f'|format(budget.limit) }}</p>
+              <div class="progress-bar"><span style="width: {{ [budget.percent, 100]|min }}%;"></span></div>
+              <small>
+                {% if budget.remaining >= 0 %}
+                ${{ '%.2f'|format(budget.remaining) }} remaining this month
+                {% else %}
+                ${{ '%.2f'|format(budget.remaining|abs) }} over budget
+                {% endif %}
+              </small>
+              <div class="actions-row actions-row-tight">
+                <a class="secondary-button" href="{{ url_for('index', view='dashboard', budget_edit=budget.id) }}">Edit</a>
+                <form method="post" action="{{ url_for('delete_budget', budget_id=budget.id) }}" onsubmit="return confirm('Delete this budget?');">
+                  <button type="submit" class="secondary-button danger-button">Delete</button>
+                </form>
+              </div>
+            </article>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="empty-state">No budgets yet. Add one to start tracking monthly limits.</p>
+          {% endif %}
+        </section>
+
+        <section class="panel charts-panel">
+          <div class="panel-heading">
+            <p class="eyebrow">Visuals</p>
+            <h2>Pattern view</h2>
+          </div>
+          <div class="charts-grid">
+            <div class="chart-card">
+              <h3>Spending by Category</h3>
+              {% if category_spending %}
+              <img src="{{ url_for('category_chart') }}?v={{ transactions|length }}" alt="Spending by category chart">
+              {% else %}
+              <p class="empty-state">Add at least one expense to generate this chart.</p>
+              {% endif %}
+            </div>
+            <div class="chart-card">
+              <h3>Monthly Trends</h3>
+              {% if monthly_summary %}
+              <img src="{{ url_for('monthly_chart') }}?v={{ transactions|length }}" alt="Monthly financial trends chart">
+              {% else %}
+              <p class="empty-state">Add some transactions to view monthly trends.</p>
+              {% endif %}
+            </div>
+          </div>
+        </section>
+      </main>
+      {% elif active_view == 'entries' %}
+      <main class="single-view">
+        <section class="panel panel-form" id="entry-form">
+          <div class="panel-heading">
+            <p class="eyebrow">Entries</p>
+            <h2>{% if editing_transaction %}Edit transaction{% else %}Add a new transaction{% endif %}</h2>
+          </div>
+          <form method="post" action="{% if editing_transaction %}{{ url_for('update_transaction', transaction_id=editing_transaction.id) }}{% else %}{{ url_for('add_transaction') }}{% endif %}" class="transaction-form">
+            <label>
+              <span>Amount</span>
+              <input type="number" name="amount" step="0.01" min="0.01" required value="{{ editing_transaction.amount if editing_transaction else '' }}">
+            </label>
+            <label>
+              <span>Category</span>
+              <input type="text" name="category" required value="{{ editing_transaction.category if editing_transaction else '' }}">
+            </label>
+            <label>
+              <span>Type</span>
+              <select name="transaction_type" required>
+                <option value="expense" {% if editing_transaction and editing_transaction.transaction_type == 'expense' %}selected{% endif %}>Expense</option>
+                <option value="income" {% if editing_transaction and editing_transaction.transaction_type == 'income' %}selected{% endif %}>Income</option>
+              </select>
+            </label>
+            <label>
+              <span>Date</span>
+              <input type="date" name="date" required value="{{ editing_transaction.date if editing_transaction else '' }}">
+            </label>
+            <label class="full-width">
+              <span>Description</span>
+              <input type="text" name="description" value="{{ editing_transaction.description if editing_transaction else '' }}">
+            </label>
+            <button type="submit" class="primary-button">{% if editing_transaction %}Update transaction{% else %}Save transaction{% endif %}</button>
+          </form>
+          {% if editing_transaction %}
+          <a class="text-link" href="{{ url_for('index', view='entries') }}">Cancel editing</a>
+          {% endif %}
+        </section>
+
+        <section class="panel recurring-panel">
+          <div class="panel-heading">
+            <p class="eyebrow">Recurring</p>
+            <h2>Schedule repeating entries</h2>
+          </div>
+          <form method="post" action="{{ url_for('add_recurring') }}" class="transaction-form">
+            <label>
+              <span>Amount</span>
+              <input type="number" name="amount" min="0.01" step="0.01" required>
+            </label>
+            <label>
+              <span>Category</span>
+              <input type="text" name="category" required>
+            </label>
+            <label>
+              <span>Type</span>
+              <select name="transaction_type" required>
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+              </select>
+            </label>
+            <label>
+              <span>Start date</span>
+              <input type="date" name="start_date" required>
+            </label>
+            <label>
+              <span>Frequency</span>
+              <select name="frequency" required>
+                <option value="monthly">Monthly</option>
+                <option value="weekly">Weekly</option>
+              </select>
+            </label>
+            <label>
+              <span>Description</span>
+              <input type="text" name="description">
+            </label>
+            <button type="submit" class="primary-button full-width">Save recurring entry</button>
+          </form>
+        </section>
+      </main>
+      {% else %}
+      <main class="single-view">
+        <section class="panel panel-table">
+          <div class="panel-heading">
+            <p class="eyebrow">Activity</p>
+            <h2>Transaction log</h2>
+          </div>
+          <div class="log-tools">
+            <form method="get" action="{{ url_for('index') }}" class="transaction-form compact-grid-form">
+              <input type="hidden" name="view" value="activity">
+              <label>
+                <span>Category</span>
+                <select name="category">
+                  <option value="">All categories</option>
+                  {% for category in categories %}
+                  <option value="{{ category }}" {% if filters.category == category %}selected{% endif %}>{{ category }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+              <label>
+                <span>Type</span>
+                <select name="transaction_type">
+                  <option value="">All types</option>
+                  <option value="expense" {% if filters.transaction_type == 'expense' %}selected{% endif %}>Expense</option>
+                  <option value="income" {% if filters.transaction_type == 'income' %}selected{% endif %}>Income</option>
+                </select>
+              </label>
+              <label>
+                <span>Keyword</span>
+                <input type="text" name="keyword" value="{{ filters.keyword }}">
+              </label>
+              <label>
+                <span>Min amount</span>
+                <input type="number" name="min_amount" step="0.01" value="{{ filters.min_amount }}">
+              </label>
+              <label>
+                <span>Max amount</span>
+                <input type="number" name="max_amount" step="0.01" value="{{ filters.max_amount }}">
+              </label>
+              <label>
+                <span>From date</span>
+                <input type="date" name="date_from" value="{{ filters.date_from }}">
+              </label>
+              <label>
+                <span>To date</span>
+                <input type="date" name="date_to" value="{{ filters.date_to }}">
+              </label>
+              <button type="submit" class="primary-button">Apply filters</button>
+            </form>
+            <a class="text-link" href="{{ url_for('index', view='activity') }}">Clear filters</a>
+          </div>
+          {% if transactions %}
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th>Category</th>
+                  <th>Description</th>
+                  <th>Amount</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for transaction in transactions %}
+                <tr>
+                  <td>{{ transaction.date }}</td>
+                  <td><span class="pill pill-{{ transaction.transaction_type }}">{{ transaction.transaction_type }}</span></td>
+                  <td>{{ transaction.category }}</td>
+                  <td>{{ transaction.description or '-' }}{% if transaction.recurring_id %}<span class="mini-tag">Recurring</span>{% endif %}</td>
+                  <td>${{ '%.2f'|format(transaction.amount) }}</td>
+                  <td>
+                    <div class="actions-row">
+                      <a class="secondary-button" href="{{ url_for('index', view='entries', edit=transaction.id) }}#entry-form">Edit</a>
+                      <form method="post" action="{{ url_for('delete_transaction', transaction_id=transaction.id) }}" onsubmit="return confirm('Delete this transaction?');">
+                        <button type="submit" class="secondary-button danger-button">Delete</button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p class="empty-state">No transactions match the current filters.</p>
+          {% endif %}
+        </section>
+
+        <section class="panel recurring-panel">
+          <div class="panel-heading">
+            <p class="eyebrow">Recurring</p>
+            <h2>Scheduled entries</h2>
+          </div>
+          {% if recurring_transactions %}
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Type</th>
+                  <th>Amount</th>
+                  <th>Frequency</th>
+                  <th>Start</th>
+                  <th>Last added</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for recurring in recurring_transactions %}
+                <tr>
+                  <td>{{ recurring.category }}</td>
+                  <td><span class="pill pill-{{ recurring.transaction_type }}">{{ recurring.transaction_type }}</span></td>
+                  <td>${{ '%.2f'|format(recurring.amount) }}</td>
+                  <td>{{ recurring.frequency }}</td>
+                  <td>{{ recurring.start_date }}</td>
+                  <td>{{ recurring.last_processed or 'Pending' }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p class="empty-state">No recurring transactions yet.</p>
+          {% endif %}
+        </section>
+      </main>
+      {% endif %}
+    </div>
+    <script src="{{ url_for('static', filename='theme.js') }}"></script>
+  </body>
+</html>

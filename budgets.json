@@ -1,0 +1,12 @@
+[
+  {
+    "category": "Clothing",
+    "monthly_limit": 50.0,
+    "id": "6beb534170c047d8bf2092dc631395e5"
+  },
+  {
+    "category": "Food",
+    "monthly_limit": 100.0,
+    "id": "ecd2e42e00234823874c4ed1d0c4ce17"
+  }
+]
