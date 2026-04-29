@@ -1,5 +1,4 @@
-# Personal Finance Tracker Website
-
+# Tally
 An interactive finance dashboard built with Python, Flask, pandas, and matplotlib.
 
 ## Features
