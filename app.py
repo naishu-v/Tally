@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from io import BytesIO
 
+import requests
+from bs4 import BeautifulSoup
 from flask import Flask, redirect, render_template, request, send_file, url_for
 
 from tracker import Budget, DATE_FORMAT, ExpenseTracker, RecurringTransaction, Transaction
@@ -11,6 +14,9 @@ app = Flask(__name__)
 tracker = ExpenseTracker()
 
 VALID_VIEWS = {"dashboard", "entries", "activity"}
+EXCHANGE_RATE_URL = "https://www.x-rates.com/table/?from=USD&amount=1"
+EXCHANGE_RATE_CACHE_MINUTES = 30
+_exchange_rate_cache: dict[str, object] = {"timestamp": None, "rates": None, "error": None}
 
 
 def current_view() -> str:
@@ -68,6 +74,54 @@ def current_filters() -> dict[str, str]:
     }
 
 
+def fetch_exchange_rates() -> tuple[list[dict[str, str]], str | None]:
+    now = datetime.utcnow()
+    cached_at = _exchange_rate_cache["timestamp"]
+    if (
+        isinstance(cached_at, datetime)
+        and now - cached_at < timedelta(minutes=EXCHANGE_RATE_CACHE_MINUTES)
+        and _exchange_rate_cache["rates"] is not None
+    ):
+        return _exchange_rate_cache["rates"], _exchange_rate_cache["error"]
+
+    try:
+        response = requests.get(
+            EXCHANGE_RATE_URL,
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=10,
+        )
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, "html.parser")
+        table = soup.select_one("table.tablesorter.ratesTable")
+        if table is None:
+            raise ValueError("Could not find exchange rate table.")
+
+        desired = {"Euro", "British Pound", "Japanese Yen", "Canadian Dollar", "Australian Dollar", "Swiss Franc"}
+        rows: list[dict[str, str]] = []
+        for row in table.select("tbody tr"):
+            columns = row.find_all("td")
+            if len(columns) < 2:
+                continue
+            currency = columns[0].get_text(" ", strip=True)
+            rate = columns[1].get_text(" ", strip=True)
+            if currency in desired:
+                rows.append({"currency": currency, "rate": rate})
+
+        if not rows:
+            raise ValueError("No matching currency rows were parsed.")
+
+        _exchange_rate_cache["timestamp"] = now
+        _exchange_rate_cache["rates"] = rows
+        _exchange_rate_cache["error"] = None
+        return rows, None
+    except Exception as exc:  # noqa: BLE001
+        fallback = _exchange_rate_cache["rates"] if isinstance(_exchange_rate_cache["rates"], list) else []
+        error_message = f"Live exchange rates are unavailable right now: {exc}"
+        _exchange_rate_cache["timestamp"] = now
+        _exchange_rate_cache["error"] = error_message
+        return fallback, error_message
+
+
 @app.get("/")
 def index():
     tracker.apply_recurring_transactions()
@@ -78,6 +132,7 @@ def index():
     month_totals = tracker.month_totals()
     category_spending = tracker.spending_by_category()
     monthly_summary = tracker.monthly_summary()
+    exchange_rates, exchange_rate_error = fetch_exchange_rates()
     records = tracker.to_dataframe(filtered_transactions)
     transactions = []
 
@@ -91,7 +146,6 @@ def index():
     editing_transaction = tracker.get_transaction(edit_id) if edit_id else None
     editing_budget = tracker.get_budget(budget_edit_id) if budget_edit_id else None
     categories = sorted({item.category for item in tracker.transactions})
-    month_label = request.args.get("month", "") or DATE_FORMAT.replace("%Y-%m-%d", "")
 
     return render_template(
         "index.html",
@@ -109,6 +163,8 @@ def index():
         filters=filters,
         editing_transaction=editing_transaction,
         editing_budget=editing_budget,
+        exchange_rates=exchange_rates,
+        exchange_rate_error=exchange_rate_error,
         error=request.args.get("error", ""),
         success=request.args.get("success", ""),
     )

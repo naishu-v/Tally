@@ -20,7 +20,7 @@ body { margin: 0; min-height: 100vh; font-family: "DM Sans", sans-serif; backgro
 body::before { content: ""; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at 20% 20%, rgba(255,255,255,0.3), transparent 30%), radial-gradient(circle at 80% 0%, rgba(255,255,255,0.22), transparent 22%); }
 button, input, select { font: inherit; }
 .page-shell { width: min(1240px, calc(100% - 32px)); margin: 0 auto; padding: 24px 0 48px; }
-.topbar, .stats-grid, .charts-grid, .budget-grid, .alerts-grid, .hero-metrics, .topbar-actions { display: grid; gap: var(--gap); }
+.topbar, .stats-grid, .charts-grid, .budget-grid, .alerts-grid, .hero-metrics, .topbar-actions, .exchange-grid { display: grid; gap: var(--gap); }
 .topbar { grid-template-columns: 1fr auto; align-items: start; margin-bottom: 28px; }
 .brand-block { min-width: 0; }
 .page-title { margin: 8px 0 0; width: 100%; max-width: none; font-family: "Fraunces", serif; font-size: clamp(2.4rem, 6vw, 5.8rem); line-height: 0.95; letter-spacing: -0.04em; }
@@ -51,7 +51,12 @@ button, input, select { font: inherit; }
 .panel-heading { margin-bottom: 18px; }
 .dashboard-view, .single-view { display: grid; gap: var(--gap); }
 .stats-grid, .budget-grid, .charts-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.budget-grid, .charts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.budget-grid, .charts-grid, .exchange-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.exchange-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.exchange-card { padding: 18px 20px; border: 1px solid var(--line); border-radius: calc(var(--radius) - 8px); background: rgba(255,255,255,0.22); }
+.exchange-card span { display: block; color: var(--muted); margin-bottom: 8px; }
+.exchange-card strong { font-size: 1.4rem; font-family: "Fraunces", serif; }
+.exchange-note { margin-top: 12px; color: var(--muted); font-size: 0.92rem; }
 .transaction-form, .compact-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
 .full-width { grid-column: 1 / -1; }
 .control-label, .transaction-form span { display: block; font-size: 0.92rem; font-weight: 700; }

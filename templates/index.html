@@ -110,6 +110,28 @@
           </article>
         </section>
 
+        <section class="panel exchange-panel">
+          <div class="panel-heading">
+            <p class="eyebrow">Market</p>
+            <h2>USD exchange rates</h2>
+          </div>
+          {% if exchange_rates %}
+          <div class="exchange-grid">
+            {% for rate in exchange_rates %}
+            <article class="exchange-card">
+              <span>{{ rate.currency }}</span>
+              <strong>{{ rate.rate }}</strong>
+            </article>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="empty-state">Exchange rates could not be loaded.</p>
+          {% endif %}
+          {% if exchange_rate_error %}
+          <p class="exchange-note">{{ exchange_rate_error }}</p>
+          {% endif %}
+        </section>
+
         <section class="panel budgets-panel">
           <div class="panel-heading panel-heading-inline">
             <div>
